@@ -1,0 +1,1 @@
+var e=new URL(`opusscript_native_wasm-OI-cj0cr.wasm`,import.meta.url).href;export{e as default};

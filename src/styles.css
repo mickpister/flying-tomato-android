@@ -1,0 +1,120 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: system-ui, "Segoe UI", sans-serif;
+  --font-display: system-ui, "Segoe UI", sans-serif;
+  --font-mono: ui-monospace, "SFMono-Regular", monospace;
+  --color-bg: #000000;
+  --color-surface: #1c1c1e;
+  --color-raised: #2c2c2e;
+  --color-fg: #ffffff;
+  --color-muted: #a1a1a6;
+  --color-line: #3a3a3c;
+  --color-clove: #ff4b3a;
+  --color-ink: #ffffff;
+  --color-clay: #ff4b3a;
+  --color-danger: #dc2626;
+  --color-danger-line: #f87171;
+}
+
+@layer base {
+  html {
+    color-scheme: dark;
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+    max-width: 100%;
+    overflow-x: clip;
+  }
+  body {
+    margin: 0;
+    min-height: 100dvh;
+    max-width: 100%;
+    overflow-x: clip;
+    background: var(--color-bg);
+    color: var(--color-fg);
+    font-family: var(--font-sans);
+    line-height: 1.5;
+  }
+  #root {
+    max-width: 100%;
+    overflow-x: clip;
+  }
+  p, h1, h2, h3, li, button, label, option {
+    overflow-wrap: anywhere;
+  }
+  input, select, textarea, button, img, svg {
+    max-width: 100%;
+  }
+  button:not(:disabled),
+  [role="button"]:not(:disabled) {
+    cursor: pointer;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-clove);
+    outline-offset: 2px;
+  }
+}
+
+.safe-top {
+  padding-top: calc(0.75rem + env(safe-area-inset-top, 0px));
+}
+
+.dock-pad {
+  padding-bottom: calc(5rem + env(safe-area-inset-bottom, 0px));
+}
+@media (min-width: 768px) {
+  .dock-pad {
+    padding-bottom: 2.5rem;
+  }
+}
+.dock {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+.tomato-splash {
+  min-height: 100dvh;
+  background: #000;
+  color: #fff;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1.25rem;
+  padding: 2rem 1.5rem;
+  text-align: center;
+}
+.tomato-splash-compact {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  padding: 1rem 0 1.5rem;
+  text-align: center;
+}
+.tomato-splash-logo {
+  width: min(260px, 68vw);
+  height: min(260px, 68vw);
+  object-fit: contain;
+  display: block;
+}
+.tomato-splash-logo-compact {
+  width: min(210px, 56vw);
+  height: min(210px, 56vw);
+  object-fit: contain;
+  display: block;
+}
+.tomato-splash p,
+.tomato-splash-compact p {
+  font-size: 1.75rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}

@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=4, viewport-fit=cover" />
+    <meta name="theme-color" content="#000000" />
+    <!-- No ws: or wss: connection can open from this page, so the closed relay path cannot be reopened by accident.
+         Wallet reads over https are a separate item in docs/robustness/ANCHOR.json. -->
+    <meta http-equiv="Content-Security-Policy" content="connect-src 'self' https: blob: data:" />
+    <link rel="icon" type="image/png" href="/favicon.png" />
+    <link rel="icon" type="image/x-icon" href="/favicon.ico" />
+    <title>Flying Tomato</title>
+    <script type="module" crossorigin src="./assets/index-Bi-2s8if.js"></script>
+    <link rel="modulepreload" crossorigin href="./assets/rolldown-runtime-hePW80VL.js">
+    <link rel="stylesheet" crossorigin href="./assets/index-OTcKRxer.css">
+  </head>
+  <body>
+    <div id="root"></div>
+  </body>
+</html>

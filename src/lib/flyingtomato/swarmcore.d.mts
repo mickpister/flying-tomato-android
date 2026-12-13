@@ -1,0 +1,17 @@
+export const CELL: number;
+export const HEADER: number;
+export const BODY: number;
+export const DATA: number;
+export const PARITY: number;
+export type Hop = { id?: string; rtt: number; loss: number };
+export function packFrames(frames: Uint8Array[]): Uint8Array;
+export function unpackFrames(bytes: Uint8Array): Uint8Array[];
+export function readCell(bytes: Uint8Array): { shard: number; stripe: number; stripes: number; payloadLen: number; id: string; body: Uint8Array };
+export function stripe(payload: Uint8Array): Uint8Array[];
+export function recover(cells: Uint8Array[]): Uint8Array | null;
+export function score(hop: Hop): number;
+export function pickPaths<T extends Hop>(hops: T[], keep?: number): T[];
+export function rarest(counts: Record<string, number>, have: string[]): string | null;
+export function nextRate(kbps: number, depth: number): { kbps: number; slow: boolean };
+export function takePacked(id: string, frame?: Uint8Array, force?: boolean): Uint8Array | null;
+export function ingest(cell: Uint8Array): Uint8Array | null;
