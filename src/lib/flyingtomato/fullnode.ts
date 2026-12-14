@@ -744,3 +744,81 @@ export async function anonBeat(edSecret: string, dests = readSeeds().map((s) => 
   }
   return reached;
 }
+
+const ORACLE_CACHE_KEY = "ft.oracle.checkpoints.v1";
+const ORACLE_CACHE_MAX = 48 * 7; // Keep rolling verified 30-minute checkpoints offline on handset
+
+export interface CachedOracleCheckpoint {
+  epoch30: number;
+  checkpointDigest: string;
+  tStartMs: number;
+  tEndMs: number;
+  prices: Record<string, { usdE8: string; priceUsd: number; quorum: number; spreadBps: number; consensusOk: boolean }>;
+  tips: Record<string, { height: number; hash: string; timeSec: number; supermajority: boolean }>;
+  fees: Record<string, number>;
+  verifiedEdSigs: number;
+  fetchedAt: number;
+}
+
+export function readCachedOracleCheckpoints(): CachedOracleCheckpoint[] {
+  const raw = keepRead<{ items?: CachedOracleCheckpoint[] }>(
+    ORACLE_CACHE_KEY,
+    { items: [] },
+    isRecord as (v: unknown) => v is { items?: CachedOracleCheckpoint[] },
+  );
+  return Array.isArray(raw.items) ? raw.items : [];
+}
+
+/**
+ * Fetches the latest verified 30-minute replicated multi-chain oracle checkpoint over I2P
+ * (`/v1/discover` `mode: "oracle-latest"`) — ZERO clearnet CoinGecko polling and ZERO Exit VPN needed!
+ * Cryptographically verifies the checkpoint offline via `oracle.mjs` and caches it via `keepWrite`
+ * so the handset keeps verified historical pricing even when all full nodes are offline.
+ */
+export async function fetchReplicatedOracleCheckpoint(
+  dests: string[],
+  { minQuorum = 1 }: { minQuorum?: number } = {},
+): Promise<{ latest: CachedOracleCheckpoint | null; history: CachedOracleCheckpoint[]; fromCache: boolean }> {
+  const { verifyOracleCheckpoint } = await import("./oracle.mjs");
+  const history = [...readCachedOracleCheckpoints()];
+  let newest: CachedOracleCheckpoint | null = history.length ? history[history.length - 1] : null;
+  let fromCache = true;
+
+  for (const dest of dests) {
+    try {
+      const res = (await ask(dest, "POST", "/v1/discover", { mode: "oracle-latest" }, { retries: 0 })) as {
+        checkpoint?: Record<string, unknown>;
+      };
+      if (!res?.checkpoint) continue;
+      const check = verifyOracleCheckpoint(res.checkpoint, { minQuorum });
+      if (!check.ok) continue;
+      const ck = res.checkpoint as unknown as CachedOracleCheckpoint;
+      const entry: CachedOracleCheckpoint = {
+        epoch30: ck.epoch30,
+        checkpointDigest: ck.checkpointDigest,
+        tStartMs: ck.tStartMs,
+        tEndMs: ck.tEndMs,
+        prices: ck.prices || {},
+        tips: ck.tips || {},
+        fees: ck.fees || {},
+        verifiedEdSigs: check.verifiedEdSigs || 1,
+        fetchedAt: Date.now(),
+      };
+      if (!newest || entry.epoch30 >= newest.epoch30) {
+        newest = entry;
+        fromCache = false;
+        const idx = history.findIndex((h) => h.epoch30 === entry.epoch30);
+        if (idx >= 0) history[idx] = entry;
+        else history.push(entry);
+        history.sort((a, b) => a.epoch30 - b.epoch30);
+        const trimmed = history.slice(-ORACLE_CACHE_MAX);
+        keepWrite(ORACLE_CACHE_KEY, { items: trimmed });
+        return { latest: newest, history: trimmed, fromCache: false };
+      }
+    } catch {
+      // Try next I2P full node; if all are offline, cached verified checkpoints remain intact
+    }
+  }
+  return { latest: newest, history, fromCache };
+}
+

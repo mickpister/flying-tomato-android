@@ -19,16 +19,27 @@ export const RELAY_SOURCES: Readonly<Record<string, string>>;
 export const RELAY_REGISTRY: Readonly<Record<string, {
   readonly id: string;
   readonly name: string;
-  readonly family: "evm" | "btc" | "sol" | "apt";
+  readonly family: "evm" | "evm_local" | "btc" | "btc_local" | "utxo_local" | "sol" | "sol_local" | "xmr_local" | "apt";
+  readonly rpcProtocol?: string;
   readonly chainId?: number;
   readonly symbol?: string;
   readonly decimals?: number;
   readonly dins: string;
+  readonly securityDins?: string;
+  readonly distro?: "debian" | "ubuntu";
+  readonly sovereignLoopback?: boolean;
+  readonly requireExitVpn?: boolean;
+  readonly envUrlKey?: string;
+  readonly envAuthKey?: string;
   readonly source: string;
   readonly relays: readonly string[];
+  readonly securityRelays?: readonly string[];
+  readonly allowedHosts?: readonly string[];
   readonly allowedPrefixes?: readonly string[];
   readonly dispositionCode?: number;
   readonly chainlinkUsdFeed?: string;
+  readonly chainlinkRpcChain?: string;
+  readonly slot0Pool?: Readonly<{ address: string; decimals0: number; decimals1: number; invert: boolean }>;
   readonly electrumTls?: readonly string[];
   readonly uniswap?: Readonly<{
     swapRouter02: string;
@@ -42,10 +53,30 @@ export const RELAY_REGISTRY: Readonly<Record<string, {
     wbtc: string;
   }>;
 }>>;
-export function assertSafeAptPath(pathStr: string): string;
+export const SOVEREIGN_SIDECAR_PROFILES: Readonly<Record<string, {
+  readonly id: string;
+  readonly localRoute: string;
+  readonly p2pPorts: readonly number[];
+  readonly rpcPort: number;
+  readonly beaconPort?: number;
+  readonly anchorType: number;
+  readonly chainTag: string;
+  readonly dispositionCode: number;
+}>>;
+export function resolveAptRoute(hostOrPath: string): {
+  distro: "debian" | "ubuntu";
+  cfg: (typeof RELAY_REGISTRY)[string];
+  dins: string;
+  isSecurity: boolean;
+  isPorts?: boolean;
+  relays: readonly string[];
+} | null;
+export function assertSafeAptPath(pathStr: string, opts?: { distro?: "any" | "debian" | "ubuntu" }): string;
 export const SAFE_EVM_RPC_METHODS: Set<string>;
 export const SAFE_SOL_RPC_METHODS: Set<string>;
 export const SAFE_BTC_ACTIONS: Set<string>;
+export const SAFE_BTC_LOCAL_METHODS: Set<string>;
+export const SAFE_XMR_LOCAL_METHODS: Set<string>;
 export const SLOT0_SELECTOR: string;
 export const CHAINLINK_LATEST_ROUND_SELECTOR: string;
 

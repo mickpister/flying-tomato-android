@@ -63,6 +63,12 @@ import {
 import { type Handshake } from "@/lib/flyingtomato/escrow";
 import { connectMetaMask, connectPhantom, readLinked } from "@/lib/flyingtomato/external-wallets";
 import { setDesk, useDesk } from "@/lib/flyingtomato/desk";
+import {
+  fetchReplicatedOracleCheckpoint,
+  ownContainers,
+  readCachedOracleCheckpoints,
+  seededNodes,
+} from "@/lib/flyingtomato/fullnode";
 import { DinsBridgePanel } from "./dins-bridge-panel";
 import { Gallery } from "./gallery";
 import { Button, Card } from "./ui";
@@ -232,13 +238,40 @@ function phraseTokens(text: string): string[] {
     .slice(0, 24);
 }
 
+const COIN_TO_ORACLE_SYM: Record<string, string> = {
+  bitcoin: "btc",
+  ethereum: "eth",
+  solana: "sol",
+  "polygon-ecosystem-token": "pol",
+};
+
+function oracleDests(): string[] {
+  const merged = [...ownContainers(), ...seededNodes()];
+  return [...new Set(merged.filter(Boolean))];
+}
+
+/**
+ * Fetches verified 30-minute replicated multi-chain oracle checkpoints over I2P
+ * (zero clearnet CoinGecko leaks, zero Exit VPN required; falls back to locally
+ * cached & cryptographically verified `keepWrite` checkpoints when offline).
+ */
 async function liveMarks(ids: string[]): Promise<Record<string, Mark>> {
   const unique = [...new Set(ids)];
   if (!unique.length) return {};
-  const url = `https://api.coingecko.com/api/v3/simple/price?ids=${unique.join(",")}&vs_currencies=usd&include_24hr_change=true`;
-  const response = await fetch(url);
-  if (!response.ok) throw new Error("The price feed did not answer.");
-  return (await response.json()) as Record<string, Mark>;
+  const { latest, history } = await fetchReplicatedOracleCheckpoint(oracleDests());
+  const ckpt = latest ?? (history.length ? history[history.length - 1] : null);
+  if (!ckpt) return {};
+  const prev = history.length >= 2 ? history[history.length - 2] : null;
+  const out: Record<string, Mark> = {};
+  for (const coin of unique) {
+    const sym = COIN_TO_ORACLE_SYM[coin] ?? coin;
+    const entry = ckpt.prices?.[sym];
+    if (!entry || !Number.isFinite(entry.priceUsd) || entry.priceUsd <= 0) continue;
+    const prevPx = prev?.prices?.[sym]?.priceUsd;
+    const change24h = prevPx && prevPx > 0 ? ((entry.priceUsd - prevPx) / prevPx) * 100 : undefined;
+    out[coin] = { usd: entry.priceUsd, ...(change24h !== undefined ? { usd_24h_change: change24h } : {}) };
+  }
+  return out;
 }
 
 function thin(values: number[], max = 64): number[] {
@@ -261,32 +294,39 @@ function LiveTape({ chain }: { chain: ChainId }) {
 
   useEffect(() => {
     let stop = false;
+    const sym = COIN_TO_ORACLE_SYM[look.coin] ?? chain;
     const pull = () => {
-      const chart = fetch(`https://api.coingecko.com/api/v3/coins/${look.coin}/market_chart?vs_currency=usd&days=${days}`);
-      const spot = fetch(
-        `https://api.coingecko.com/api/v3/simple/price?ids=${look.coin}&vs_currencies=usd&include_24hr_change=true`,
-      );
-      void Promise.all([chart, spot])
-        .then(async ([chartResponse, spotResponse]) => {
-          if (!chartResponse.ok || !spotResponse.ok) throw new Error("The price feed did not answer.");
-          const drawn = (await chartResponse.json()) as { prices?: [number, number][] };
-          const quoted = (await spotResponse.json()) as Record<string, Mark>;
+      void fetchReplicatedOracleCheckpoint(oracleDests())
+        .then(({ latest, history }) => {
           if (stop) return;
-          setSeries(thin((drawn.prices ?? []).map((point) => point[1]).filter((value) => Number.isFinite(value))));
-          setMark(quoted[look.coin] ?? null);
-          setFault("");
+          const all = history.length ? history : readCachedOracleCheckpoints();
+          const cutoff = Date.now() - days * 24 * 60 * 60 * 1000;
+          const pts = all
+            .filter((c) => c.tEndMs >= cutoff || all.length <= 48)
+            .map((c) => c.prices?.[sym]?.priceUsd)
+            .filter((v): v is number => typeof v === "number" && Number.isFinite(v) && v > 0);
+          setSeries(thin(pts));
+          const spotEntry = latest?.prices?.[sym];
+          if (spotEntry && spotEntry.priceUsd > 0) {
+            const firstPx = pts.length > 1 ? pts[0] : spotEntry.priceUsd;
+            const chg = firstPx > 0 ? ((spotEntry.priceUsd - firstPx) / firstPx) * 100 : 0;
+            setMark({ usd: spotEntry.priceUsd, usd_24h_change: chg });
+            setFault("");
+          } else {
+            setFault("Awaiting verified 30-min I2P oracle checkpoint from full node.");
+          }
         })
         .catch((err) => {
-          if (!stop) setFault(err instanceof Error ? err.message : "The price feed did not answer.");
+          if (!stop) setFault(err instanceof Error ? err.message : "Oracle checkpoint unavailable.");
         });
     };
     pull();
-    const id = window.setInterval(pull, 45000);
+    const id = window.setInterval(pull, 60_000);
     return () => {
       stop = true;
       window.clearInterval(id);
     };
-  }, [look.coin, days]);
+  }, [look.coin, chain, days]);
 
   const min = series.length ? Math.min(...series) : 0;
   const max = series.length ? Math.max(...series) : 0;
